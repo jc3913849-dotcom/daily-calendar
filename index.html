@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>B48G066 陳佳鈴 - 簡易每日行事曆</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+    body { background: #f4f6f5; color: #1e292b; padding: 20px 16px; }
+    .container { max-width: 600px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 20px; }
+    header h1 { font-size: 1.5rem; color: #1f5c4d; margin-bottom: 6px; }
+    header p { font-size: 0.9rem; color: #64748b; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; border: 1px solid #dce3e1; margin-bottom: 16px; }
+    .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .form-row { display: flex; gap: 10px; margin-top: 16px; padding-top: 16px; border-top: 1px solid #dce3e1; flex-wrap: wrap; }
+    input { padding: 10px; border: 1px solid #dce3e1; border-radius: 8px; font-size: 1rem; }
+    input[type="time"] { width: 155px; }
+    input[type="text"] { flex: 1; min-width: 160px; }
+    button { padding: 10px 14px; border: none; border-radius: 8px; font-size: 0.95rem; font-weight: bold; cursor: pointer; }
+    .btn-main { background: #1f5c4d; color: #fff; }
+    .btn-sub { background: #e6ecea; color: #1e292b; }
+    .btn-edit { background: #eef2f1; color: #1f5c4d; padding: 6px 10px; font-size: 0.85rem; }
+    .btn-del { background: #d9534f; color: #fff; padding: 6px 10px; font-size: 0.85rem; }
+    ul { list-style: none; margin-top: 12px; }
+    li { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #dce3e1; gap: 10px; }
+    li:last-child { border-bottom: none; }
+    .time-tag { background: #eef5f3; color: #1f5c4d; font-weight: bold; padding: 4px 8px; border-radius: 6px; margin-right: 10px; }
+    .empty { text-align: center; color: #64748b; padding: 24px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>B48G066 陳佳鈴 - 簡易每日行事曆</h1>
+      <p>選擇日期並安排今日行程，資料將自動保存於此瀏覽器</p>
+    </header>
+    <div class="card">
+      <div class="row">
+        <strong>查看日期</strong>
+        <div>
+          <input type="date" id="datePicker" onchange="render()" />
+          <button type="button" class="btn-sub" onclick="goToday()">回到今天</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <input type="time" id="timeInput" value="09:00" />
+        <input type="text" id="titleInput" placeholder="輸入行程名稱（例如：團隊會議）" />
+        <button type="button" class="btn-main" id="saveBtn" onclick="saveItem()">新增行程</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="row">
+        <strong id="listTitle">今日行程</strong>
+        <span id="countText" style="color:#64748b;font-size:0.9rem;">0 筆行程</span>
+      </div>
+      <ul id="list"></ul>
+    </div>
+  </div>
+  <script>
+    const KEY = "b48g066_calendar";
+    let editId = null;
+    const dInput = document.getElementById("datePicker");
+    const tInput = document.getElementById("timeInput");
+    const txtInput = document.getElementById("titleInput");
+    const saveBtn = document.getElementById("saveBtn");
+
+    function todayStr() {
+      const d = new Date();
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+    function getData() { return JSON.parse(localStorage.getItem(KEY) || "{}"); }
+    function setData(data) { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+    function goToday() {
+      dInput.value = todayStr();
+      editId = null;
+      saveBtn.textContent = "新增行程";
+      render();
+    }
+
+    function saveItem() {
+      const time = tInput.value.trim();
+      const title = txtInput.value.trim();
+      if (!time || !title) { alert("請輸入時間與行程名稱（不可空白）"); return; }
+      const date = dInput.value;
+      const data = getData();
+      if (!data[date]) data[date] = [];
+      if (editId) {
+        data[date] = data[date].map(x => x.id === editId ? { id: editId, time, title } : x);
+        editId = null;
+        saveBtn.textContent = "新增行程";
+      } else {
+        data[date].push({ id: Date.now(), time, title });
+      }
+      setData(data);
+      txtInput.value = "";
+      render();
+    }
+
+    function editItem(id) {
+      const item = (getData()[dInput.value] || []).find(x => x.id === id);
+      if (!item) return;
+      editId = id;
+      tInput.value = item.time;
+      txtInput.value = item.title;
+      saveBtn.textContent = "儲存修改";
+    }
+
+    function delItem(id) {
+      const date = dInput.value;
+      const data = getData();
+      data[date] = (data[date] || []).filter(x => x.id !== id);
+      setData(data);
+      if (editId === id) { editId = null; saveBtn.textContent = "新增行程"; txtInput.value = ""; }
+      render();
+    }
+
+    function render() {
+      const date = dInput.value;
+      const items = (getData()[date] || []).sort((a, b) => a.time.localeCompare(b.time));
+      document.getElementById("listTitle").textContent = date + " 行程";
+      document.getElementById("countText").textContent = items.length + " 筆行程";
+      const ul = document.getElementById("list");
+      if (items.length === 0) {
+        ul.innerHTML = '<li class="empty" style="justify-content:center;">這天還沒有行程，新增一筆開始安排吧！</li>';
+        return;
+      }
+      ul.innerHTML = items.map(x => `
+        <li>
+          <div><span class="time-tag">${x.time}</span><span>${x.title.replace(/</g, "&lt;")}</span></div>
+          <div>
+            <button type="button" class="btn-edit" onclick="editItem(${x.id})">編輯</button>
+            <button type="button" class="btn-del" onclick="delItem(${x.id})">刪除</button>
+          </div>
+        </li>
+      `).join("");
+    }
+    goToday();
+  </script>
+</body>
+</html>
